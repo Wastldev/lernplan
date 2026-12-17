@@ -7,6 +7,7 @@
   "use strict";
 
   const STORAGE_KEY = "wastldev_lernplan_state_v1";
+  const STATE_VERSION = 2;
   const START_DATE = "2026-12-17";
   const END_DATE = "2027-01-28";
 
@@ -59,6 +60,29 @@
     "2027-01-25": "inf1",
     "2027-01-26": "inf1",
     "2027-01-27": "inf1",
+  };
+
+  /* Dedicated Review & Practice Days once new material is completed */
+  const REVIEW_BY_DATE = {
+    "2027-01-05": { subject: "gp1", hint: "Code-Drill & C-Übungen" },
+    "2027-01-06": { subject: "mg1", hint: "Übungsblätter & Rechnen" },
+    "2027-01-07": { subject: "gp1", hint: "Pointer, Heap & Fehlersuche" },
+    "2027-01-08": { subject: "mg1", hint: "Analysis & Lineare Algebra" },
+    "2027-01-09": { subject: "gp1", hint: "Altklausuren & Code-Drill" },
+    "2027-01-10": { subject: "mg1", hint: "Altklausuren & Lücken" },
+    "2027-01-11": { subject: "mg1", hint: "Probeklausur MG1" },
+    "2027-01-12": { subject: "mg1", hint: "Formel- & Endcheck" },
+    "2027-01-13": { subject: "mg1", hint: "Altklausuren & Vertiefung" },
+    "2027-01-14": { subject: "mg1", hint: "Schwachstellen & Rechnen" },
+    "2027-01-15": { subject: "mg1", hint: "Letzter Durchgang & Ruhe" },
+    "2027-01-17": { subject: "gp1", hint: "Code-Drill & Altklausuren" },
+    "2027-01-21": { subject: "inf1", hint: "Zahlensysteme & IEEE 754" },
+    "2027-01-22": { subject: "inf1", hint: "CMOS, Bool & KV-Diagramme" },
+    "2027-01-23": { subject: "inf1", hint: "Flip-Flops & Automaten" },
+    "2027-01-24": { subject: "inf1", hint: "Assembler & Speicher-Übungen" },
+    "2027-01-25": { subject: "inf1", hint: "Rechen- & Konstruktionsaufgaben" },
+    "2027-01-26": { subject: "inf1", hint: "Altklausuren INF1" },
+    "2027-01-27": { subject: "inf1", hint: "Letzter Durchgang & Endcheck" },
   };
 
   /* All 32 Study Units — strictly chronological per subject */
@@ -555,99 +579,76 @@
 
   /* ========================================================================
      Baseline Plan Generator (Immutable originalDate per unit)
-     Respects strict chronology, Full-Focus phases & balanced daily load
+     ~2 topics/day so all 3 subjects finish early with rich Review & Practice days
      ======================================================================== */
-  function spreadEvenly(items, dates, offsetShift, endShift) {
-    const map = {};
-    if (items.length === 0 || dates.length === 0) return map;
-    const maxIdx = Math.max(0, dates.length - 1 - (endShift || 0));
-    if (items.length === 1) {
-      const idx = Math.min(maxIdx, Math.max(0, offsetShift || 0));
-      map[items[0].id] = dates[idx];
-      return map;
-    }
-    const startIdx = Math.min(offsetShift || 0, Math.max(0, maxIdx - items.length + 1));
-    const span = Math.max(0, maxIdx - startIdx);
-    items.forEach((item, i) => {
-      const idx = startIdx + Math.round((i * span) / (items.length - 1));
-      map[item.id] = dates[Math.min(maxIdx, Math.max(0, idx))];
-    });
-    return map;
-  }
-
   function buildInitialBaseline(initialBlockedList) {
     const blockedSet = new Set(initialBlockedList);
     const baseline = {};
 
-    // 1. MG1 (14 units): last 3 units in Full-Focus (Jan 13-15), first 11 evenly on Dec 17..Jan 12
-    const mg1Units = UNITS_CATALOG.filter((u) => u.subject === "mg1");
-    const mg1Eligible = ALL_PLAN_DATES.filter((d) => isDateEligibleForSubject(d, "mg1", blockedSet));
-    const mg1Focus = mg1Eligible.filter((d) => FOCUS_BY_DATE[d] === "mg1");
-    const mg1Pre = mg1Eligible.filter((d) => FOCUS_BY_DATE[d] !== "mg1");
+    const mg1Units = UNITS_CATALOG.filter((u) => u.subject === "mg1").sort((a, b) => a.order - b.order);
+    const gp1Units = UNITS_CATALOG.filter((u) => u.subject === "gp1").sort((a, b) => a.order - b.order);
+    const inf1Units = UNITS_CATALOG.filter((u) => u.subject === "inf1").sort((a, b) => a.order - b.order);
 
-    const mg1FocusCount = Math.min(mg1Focus.length, mg1Units.length);
-    const mg1PreUnits = mg1Units.slice(0, mg1Units.length - mg1FocusCount);
-    const mg1FocusUnits = mg1Units.slice(mg1Units.length - mg1FocusCount);
+    // Phase 1 free days before MG1 Full-Focus (Dec 17 .. Jan 12, skipping blocked holidays)
+    const phase1Days = ALL_PLAN_DATES.filter(
+      (d) => d < "2027-01-13" && !blockedSet.has(d) && !EXAM_BY_DATE[d]
+    );
+    // Phase 2 free days after GP1 exam (Jan 19 .. Jan 27, skipping blocked days)
+    const phase2Days = ALL_PLAN_DATES.filter(
+      (d) => d > SUBJECTS.gp1.examDate && d < SUBJECTS.inf1.examDate && !blockedSet.has(d) && !EXAM_BY_DATE[d]
+    );
 
-    Object.assign(baseline, spreadEvenly(mg1PreUnits, mg1Pre, 0));
-    mg1FocusUnits.forEach((u, i) => {
-      baseline[u.id] = mg1Focus[i];
+    // Pair MG1 (14 units) with alternating GP1 (8 units) & INF1 first 6 units = 28 units across 14 days (2/day)
+    // Exact partner sequence (14 slots: 8 GP1 + 6 INF1, strictly chronological within each subject)
+    const partnerPattern = [
+      "gp1", "inf1", "gp1", "inf1", "gp1", "inf1", "gp1",
+      "inf1", "gp1", "gp1", "inf1", "gp1", "gp1", "inf1",
+    ];
+    let gpIdx = 0;
+    let infIdx = 0;
+
+    mg1Units.forEach((mgUnit, i) => {
+      const day = phase1Days[Math.min(i, phase1Days.length - 1)];
+      baseline[mgUnit.id] = day;
+
+      const partnerSub = partnerPattern[i];
+      if (partnerSub === "gp1" && gpIdx < gp1Units.length) {
+        baseline[gp1Units[gpIdx].id] = day;
+        gpIdx += 1;
+      } else if (partnerSub === "inf1" && infIdx < inf1Units.length) {
+        baseline[inf1Units[infIdx].id] = day;
+        infIdx += 1;
+      }
     });
 
-    // 2. GP1 (8 units): last unit on GP1 Full-Focus (Jan 17), first 7 evenly on Dec 17..Jan 12 (offset +1 for clean balance)
-    const gp1Units = UNITS_CATALOG.filter((u) => u.subject === "gp1");
-    const gp1Eligible = ALL_PLAN_DATES.filter((d) => isDateEligibleForSubject(d, "gp1", blockedSet));
-    const gp1Focus = gp1Eligible.filter((d) => FOCUS_BY_DATE[d] === "gp1");
-    const gp1Pre = gp1Eligible.filter((d) => FOCUS_BY_DATE[d] !== "gp1");
+    // Any remaining GP1 units (fallback)
+    while (gpIdx < gp1Units.length) {
+      baseline[gp1Units[gpIdx].id] = phase1Days[phase1Days.length - 1];
+      gpIdx += 1;
+    }
 
-    const gp1FocusCount = Math.min(gp1Focus.length, gp1Units.length);
-    const gp1PreUnits = gp1Units.slice(0, gp1Units.length - gp1FocusCount);
-    const gp1FocusUnits = gp1Units.slice(gp1Units.length - gp1FocusCount);
-
-    Object.assign(baseline, spreadEvenly(gp1PreUnits, gp1Pre, 1, 1));
-    gp1FocusUnits.forEach((u, i) => {
-      baseline[u.id] = gp1Focus[i];
-    });
-
-    // 3. INF1 (10 units):
-    //    - last 3 units (8,9,10) on Full-Focus INF1 (Jan 25-27)
-    //    - 3 units (5,6,7) in post-GP1 window (Jan 19-24)
-    //    - first 4 units (1,2,3,4) evenly in pre-MG1 window (Dec 17..Jan 12)
-    const inf1Units = UNITS_CATALOG.filter((u) => u.subject === "inf1");
-    const inf1Eligible = ALL_PLAN_DATES.filter((d) => isDateEligibleForSubject(d, "inf1", blockedSet));
-    const inf1Focus = inf1Eligible.filter((d) => FOCUS_BY_DATE[d] === "inf1");
-    const inf1PostGp1 = inf1Eligible.filter((d) => d > SUBJECTS.gp1.examDate && FOCUS_BY_DATE[d] !== "inf1");
-    const inf1PreMg1 = inf1Eligible.filter((d) => d < SUBJECTS.mg1.examDate && FOCUS_BY_DATE[d] !== "inf1");
-
-    const inf1FocusCount = Math.min(inf1Focus.length, 3);
-    const inf1PostCount = Math.min(inf1PostGp1.length, 3);
-    const inf1PreCount = inf1Units.length - inf1FocusCount - inf1PostCount;
-
-    const inf1PreUnits = inf1Units.slice(0, inf1PreCount);
-    const inf1MidUnits = inf1Units.slice(inf1PreCount, inf1PreCount + inf1PostCount);
-    const inf1EndUnits = inf1Units.slice(inf1PreCount + inf1PostCount);
-
-    Object.assign(baseline, spreadEvenly(inf1PreUnits, inf1PreMg1, 3, 2));
-    Object.assign(baseline, spreadEvenly(inf1MidUnits, inf1PostGp1, 0));
-    inf1EndUnits.forEach((u, i) => {
-      baseline[u.id] = inf1Focus[i];
+    // Remaining INF1 units (INF1-7..INF1-10) -> 2 units/day starting right after GP1 exam (Jan 19, Jan 20)
+    const remainingInf = inf1Units.slice(infIdx);
+    remainingInf.forEach((infUnit, i) => {
+      const dayIdx = Math.min(Math.floor(i / 2), phase2Days.length - 1);
+      baseline[infUnit.id] = phase2Days[dayIdx];
     });
 
     return baseline;
   }
 
   /* ========================================================================
-     State Management & Persistence
+     State Management & Persistence (with automatic v1 -> v2 migration)
      ======================================================================== */
   function createFreshState() {
     const defaultBlocked = computeSmartDefaultBlockedDates();
     const baselineDates = buildInitialBaseline(defaultBlocked);
     return {
-      version: 1,
+      version: STATE_VERSION,
       baselineDates, // immutable map { [unitId]: originalDate }
       blockedDates: defaultBlocked, // array of ISO date strings
       completed: {}, // { [unitId]: isoDateWhenCompleted }
-      manualDates: {}, // { [unitId]: isoDate } (optional manual overrides)
+      manualDates: {}, // { [unitId]: isoDate } (manual drag-and-drop overrides)
     };
   }
 
@@ -668,6 +669,15 @@
       parsed.blockedDates = Array.isArray(parsed.blockedDates) ? parsed.blockedDates : [];
       parsed.completed = parsed.completed && typeof parsed.completed === "object" ? parsed.completed : {};
       parsed.manualDates = parsed.manualDates && typeof parsed.manualDates === "object" ? parsed.manualDates : {};
+
+      // Seamless migration from v1 to v2 (2 topics/day baseline) while preserving checkmarks & blocked days
+      if (parsed.version !== STATE_VERSION) {
+        const defaultBlocked = computeSmartDefaultBlockedDates();
+        parsed.baselineDates = buildInitialBaseline(defaultBlocked);
+        parsed.manualDates = {};
+        parsed.version = STATE_VERSION;
+        saveState(parsed);
+      }
       return parsed;
     } catch {
       const fresh = createFreshState();
@@ -799,8 +809,11 @@
      App Runtime State
      ======================================================================== */
   let state = loadState();
+  let activeView = "calendar"; // "calendar" | "checklist"
   let activeFilter = "all";
   let selectedDateISO = null;
+  let recentlyDroppedUnitId = null;
+  let suppressNextTileClick = false;
   let toastTimer = null;
 
   /* ========================================================================
@@ -810,7 +823,10 @@
     todaySubtitle: document.getElementById("todaySubtitle"),
     overallProgressText: document.getElementById("overallProgressText"),
     openTodayBtn: document.getElementById("openTodayBtn"),
+    viewTabs: document.querySelectorAll(".view-tab"),
+    calendarToolbar: document.getElementById("calendarToolbar"),
     calendarContainer: document.getElementById("calendarContainer"),
+    checklistContainer: document.getElementById("checklistContainer"),
     rescheduledCountBadge: document.getElementById("rescheduledCountBadge"),
     filterPills: document.querySelectorAll(".filter-pill"),
     countdownCards: document.querySelectorAll(".countdown-card"),
@@ -1048,6 +1064,7 @@
         const isBlocked = blockedSet.has(iso);
         const examSub = EXAM_BY_DATE[iso] || null;
         const focusSub = FOCUS_BY_DATE[iso] || null;
+        const reviewInfo = REVIEW_BY_DATE[iso] || null;
         const isToday = iso === todayISO;
         const allDone = units.length > 0 && units.every((u) => u.isCompleted);
         const openCount = units.filter((u) => !u.isCompleted).length;
@@ -1062,6 +1079,7 @@
         if (isBlocked) tile.classList.add("is-blocked");
         if (examSub) tile.classList.add("is-exam", `exam-${examSub}`);
         if (focusSub && !isBlocked) tile.classList.add(`focus-${focusSub}`);
+        else if (reviewInfo && !isBlocked && units.length === 0) tile.classList.add(`review-${reviewInfo.subject}`);
         if (allDone) tile.classList.add("is-all-done");
 
         // Top row
@@ -1092,6 +1110,8 @@
           badges.push(`<span class="mini-badge mini-exam">Prüfung</span>`);
         } else if (focusSub && !isBlocked) {
           badges.push(`<span class="mini-badge mini-focus-${focusSub}">Full-Focus ${SUBJECTS[focusSub].shortName}</span>`);
+        } else if (reviewInfo && !isBlocked && units.length === 0) {
+          badges.push(`<span class="mini-badge mini-focus-${reviewInfo.subject}">Wiederholen · ${SUBJECTS[reviewInfo.subject].shortName}</span>`);
         }
         if (isOverloaded) {
           badges.push(`<span class="mini-badge mini-overload">Hohes Pensum</span>`);
@@ -1107,19 +1127,35 @@
           const reason = DEFAULT_HOLIDAYS[iso] ? DEFAULT_HOLIDAYS[iso] : "Gesperrt";
           bodyHTML = `<div class="blocked-label">${ICONS.lockClosed} ${reason}</div>`;
           if (units.length > 0) {
-            // Only completed units could remain on a blocked day
             bodyHTML =
               `<div class="tile-units">${units.map((u) => renderUnitPill(u)).join("")}</div>` + bodyHTML;
           }
         } else if (units.length > 0) {
           bodyHTML = `<div class="tile-units">${units.map((u) => renderUnitPill(u)).join("")}</div>`;
+        } else if (reviewInfo) {
+          const dimmed = activeFilter !== "all" && activeFilter !== reviewInfo.subject ? " is-dimmed" : "";
+          bodyHTML = `
+            <div class="review-tag sub-${reviewInfo.subject}${dimmed}">
+              <strong>Wiederholen &amp; Üben</strong>
+              <span>${reviewInfo.hint}</span>
+            </div>
+          `;
         } else {
-          bodyHTML = `<div class="free-day-hint">${focusSub ? "Wiederholung / Puffer" : "Freier Puffer"}</div>`;
+          bodyHTML = `<div class="free-day-hint">Freier Puffer</div>`;
         }
 
         tile.innerHTML = topHTML + badgesHTML + bodyHTML;
 
+        // Bind smooth pointer drag-and-drop on open unit pills
+        tile.querySelectorAll(".unit-pill.is-draggable").forEach((pillEl) => {
+          pillEl.addEventListener("pointerdown", (e) => startPillDrag(e, pillEl, schedule));
+        });
+
         tile.addEventListener("click", (e) => {
+          if (suppressNextTileClick) {
+            suppressNextTileClick = false;
+            return;
+          }
           const lockBtn = e.target.closest("[data-lock-date]");
           if (lockBtn) {
             e.stopPropagation();
@@ -1147,15 +1183,262 @@
     const classes = ["unit-pill", `sub-${unit.subject}`];
     if (unit.isRescheduled && !unit.isCompleted) classes.push("is-rescheduled");
     if (unit.isCompleted) classes.push("is-done");
+    else classes.push("is-draggable");
     if (!matchesFilter(unit)) classes.push("is-dimmed");
+    if (unit.id === recentlyDroppedUnitId) classes.push("is-just-dropped");
 
     const tag = unit.isRescheduled && !unit.isCompleted ? ` · ↺ ${formatShortDE(unit.rescheduledFrom)}` : "";
     return `
-      <div class="${classes.join(" ")}" title="${unit.code} – ${unit.title}${tag}">
+      <div class="${classes.join(" ")}" data-unit-id="${unit.id}" data-unit-subject="${unit.subject}" title="${unit.code} – ${unit.title}${tag} (Zum Verschieben ziehen)">
         <span class="unit-pill-code">${unit.code}${tag}</span>
         <span class="unit-pill-title">${unit.title}</span>
       </div>
     `;
+  }
+
+  /* ========================================================================
+     Smooth Pointer Drag & Drop Engine (Calendar Pills -> Day Tiles)
+     ======================================================================== */
+  function validateDropTarget(targetISO, subjectId) {
+    const blockedSet = new Set(state.blockedDates);
+    if (!targetISO) return { ok: false, reason: "" };
+    if (EXAM_BY_DATE[targetISO]) return { ok: false, reason: "Prüfungstag" };
+    if (blockedSet.has(targetISO)) return { ok: false, reason: "Tag gesperrt" };
+    if (targetISO >= SUBJECTS[subjectId].examDate) return { ok: false, reason: "Nach Prüfungstermin" };
+    const focusSub = FOCUS_BY_DATE[targetISO];
+    if (focusSub && focusSub !== subjectId) {
+      return { ok: false, reason: `Full-Focus ${SUBJECTS[focusSub].shortName}` };
+    }
+    return { ok: true, reason: "" };
+  }
+
+  function startPillDrag(downEvent, pillEl, schedule) {
+    if (downEvent.button !== 0) return;
+    const unitId = pillEl.dataset.unitId;
+    const subjectId = pillEl.dataset.unitSubject;
+    const unit = schedule.scheduledUnits.find((u) => u.id === unitId);
+    if (!unit || unit.isCompleted) return;
+
+    const startX = downEvent.clientX;
+    const startY = downEvent.clientY;
+    const rect = pillEl.getBoundingClientRect();
+    const offsetX = startX - rect.left;
+    const offsetY = startY - rect.top;
+
+    let isDragging = false;
+    let ghost = null;
+    let tooltip = null;
+    let hoveredTile = null;
+    let hoveredDate = null;
+    let hoveredValid = false;
+    let hoveredReason = "";
+
+    function clearTileHighlights() {
+      if (hoveredTile) {
+        hoveredTile.classList.remove("is-drop-target", "is-drop-invalid");
+        hoveredTile = null;
+      }
+      hoveredDate = null;
+      hoveredValid = false;
+      hoveredReason = "";
+    }
+
+    function onPointerMove(e) {
+      const dx = e.clientX - startX;
+      const dy = e.clientY - startY;
+
+      if (!isDragging) {
+        if (Math.hypot(dx, dy) < 6) return;
+        isDragging = true;
+        document.body.classList.add("is-dragging");
+        pillEl.classList.add("is-drag-source");
+
+        ghost = pillEl.cloneNode(true);
+        ghost.className = pillEl.className.replace("is-drag-source", "").replace("is-just-dropped", "") + " drag-ghost";
+        ghost.style.width = `${rect.width}px`;
+        ghost.style.height = `${rect.height}px`;
+        document.body.appendChild(ghost);
+
+        tooltip = document.createElement("div");
+        tooltip.className = "drag-tooltip";
+        document.body.appendChild(tooltip);
+      }
+
+      const x = e.clientX - offsetX;
+      const y = e.clientY - offsetY;
+      ghost.style.transform = `translate3d(${x}px, ${y}px, 0) scale(1.04) rotate(1.5deg)`;
+
+      // Hit-test underlying calendar tile
+      const hits = document.elementsFromPoint(e.clientX, e.clientY);
+      const tile = hits.find((el) => el.classList && el.classList.contains("day-tile") && el.dataset.date);
+
+      if (tile !== hoveredTile) {
+        clearTileHighlights();
+        if (tile) {
+          const targetDate = tile.dataset.date;
+          const check = validateDropTarget(targetDate, subjectId);
+          hoveredTile = tile;
+          hoveredDate = targetDate;
+          hoveredValid = check.ok;
+          hoveredReason = check.reason;
+
+          if (targetDate !== unit.currentDate) {
+            tile.classList.add(check.ok ? "is-drop-target" : "is-drop-invalid");
+          }
+        }
+      }
+
+      if (tooltip) {
+        if (hoveredTile && !hoveredValid && hoveredReason) {
+          tooltip.textContent = hoveredReason;
+          tooltip.style.transform = `translate3d(${e.clientX + 14}px, ${e.clientY - 26}px, 0)`;
+          tooltip.classList.add("is-visible");
+        } else {
+          tooltip.classList.remove("is-visible");
+        }
+      }
+    }
+
+    function cleanup() {
+      document.removeEventListener("pointermove", onPointerMove);
+      document.removeEventListener("pointerup", onPointerUp);
+      document.removeEventListener("pointercancel", onPointerUp);
+      document.body.classList.remove("is-dragging");
+      pillEl.classList.remove("is-drag-source");
+      clearTileHighlights();
+      if (tooltip) tooltip.remove();
+    }
+
+    function onPointerUp() {
+      if (!isDragging) {
+        cleanup();
+        return;
+      }
+
+      suppressNextTileClick = true;
+      setTimeout(() => {
+        suppressNextTileClick = false;
+      }, 60);
+
+      const finalTile = hoveredTile;
+      const finalDate = hoveredDate;
+      const canDrop = hoveredValid && finalDate && finalDate !== unit.currentDate;
+      const rejectReason = !hoveredValid ? hoveredReason : "";
+
+      cleanup();
+
+      if (canDrop && finalTile && ghost) {
+        const targetRect = finalTile.getBoundingClientRect();
+        ghost.classList.add("is-dropping");
+        ghost.style.transform = `translate3d(${targetRect.left + 11}px, ${targetRect.top + 38}px, 0) scale(1) rotate(0deg)`;
+        ghost.style.opacity = "0.2";
+        const ghostRef = ghost;
+        setTimeout(() => {
+          ghostRef.remove();
+          recentlyDroppedUnitId = unitId;
+          moveUnitManually(unitId, finalDate);
+          setTimeout(() => {
+            recentlyDroppedUnitId = null;
+          }, 450);
+        }, 200);
+      } else {
+        // Smooth snap-back to origin
+        if (ghost) {
+          ghost.classList.add("is-dropping");
+          ghost.style.transform = `translate3d(${rect.left}px, ${rect.top}px, 0) scale(1) rotate(0deg)`;
+          ghost.style.opacity = "0";
+          const ghostRef = ghost;
+          setTimeout(() => ghostRef.remove(), 210);
+        }
+        if (rejectReason) {
+          showToast(`Ablegen nicht möglich: ${rejectReason}.`);
+        }
+      }
+    }
+
+    document.addEventListener("pointermove", onPointerMove);
+    document.addEventListener("pointerup", onPointerUp);
+    document.addEventListener("pointercancel", onPointerUp);
+  }
+
+  /* ========================================================================
+     Render: Themen-Übersicht (Script Checklist View)
+     ======================================================================== */
+  function renderChecklist(schedule) {
+    els.checklistContainer.innerHTML = "";
+
+    Object.keys(SUBJECTS).forEach((subId) => {
+      const sub = SUBJECTS[subId];
+      const subUnits = schedule.scheduledUnits
+        .filter((u) => u.subject === subId)
+        .sort((a, b) => a.order - b.order);
+      const doneCount = subUnits.filter((u) => u.isCompleted).length;
+
+      const section = document.createElement("section");
+      section.className = `checklist-section sec-${subId}`;
+
+      section.innerHTML = `
+        <div class="checklist-section-header">
+          <div class="checklist-section-title-group">
+            <span class="subject-badge badge-${subId}">${sub.shortName}</span>
+            <h2 class="checklist-section-title">${sub.fullName}</h2>
+            <span class="exam-date-label">Prüfung: ${formatShortDE(sub.examDate)}2027</span>
+          </div>
+          <span class="checklist-section-progress">${doneCount} / ${subUnits.length} erledigt</span>
+        </div>
+        <div class="checklist-grid"></div>
+      `;
+
+      const grid = section.querySelector(".checklist-grid");
+
+      subUnits.forEach((unit) => {
+        const card = document.createElement("article");
+        card.className = "checklist-card";
+        if (unit.isRescheduled && !unit.isCompleted) card.classList.add("is-rescheduled");
+        if (unit.isCompleted) card.classList.add("is-done");
+
+        card.innerHTML = `
+          <div class="unit-card-header">
+            <input
+              type="checkbox"
+              class="unit-checkbox"
+              id="list-chk-${unit.id}"
+              ${unit.isCompleted ? "checked" : ""}
+              aria-label="${unit.code} als erledigt markieren"
+            />
+            <div class="unit-card-main">
+              <div class="unit-card-badges">
+                <span class="subject-badge badge-${unit.subject}">${unit.code}</span>
+                <button type="button" class="checklist-date-pill" data-open-date="${unit.currentDate}" title="Tag im Detail öffnen">
+                  Geplant: ${formatShortDE(unit.currentDate)}
+                </button>
+                ${
+                  unit.isRescheduled && !unit.isCompleted
+                    ? `<span class="resched-badge">Nachholen (vom ${formatShortDE(unit.rescheduledFrom)})</span>`
+                    : ""
+                }
+              </div>
+              <label class="unit-card-title" for="list-chk-${unit.id}">${unit.title}</label>
+              <ul class="unit-details-list">
+                ${unit.details.map((line) => `<li>${line}</li>`).join("")}
+              </ul>
+            </div>
+          </div>
+        `;
+
+        card.querySelector(".unit-checkbox").addEventListener("change", () => {
+          toggleCompleteUnit(unit.id, unit.currentDate);
+        });
+
+        card.querySelector("[data-open-date]").addEventListener("click", () => {
+          openDrawer(unit.currentDate);
+        });
+
+        grid.appendChild(card);
+      });
+
+      els.checklistContainer.appendChild(section);
+    });
   }
 
   /* ========================================================================
@@ -1248,35 +1531,32 @@
     }
 
     if (units.length === 0 && !isBlocked) {
+      const reviewInfo = REVIEW_BY_DATE[iso] || null;
       const box = document.createElement("div");
       box.className = "drawer-state-box";
-      box.innerHTML = `
-        <h3>${focusSub ? `Full-Focus ${SUBJECTS[focusSub].name}` : "Freier Puffer-Tag"}</h3>
-        <p>${
-          focusSub
-            ? `Perfekt für Altklausuren, offene Fragen und gezielte Wiederholung in ${SUBJECTS[focusSub].fullName}.`
-            : "An diesem Tag sind aktuell keine neuen Einheiten geplant. Nutze ihn als Puffer, zur Wiederholung oder zum Nachholen."
-        }</p>
-      `;
+      if (reviewInfo) {
+        const sub = SUBJECTS[reviewInfo.subject];
+        box.innerHTML = `
+          <span class="subject-badge badge-${reviewInfo.subject}">${sub.fullName}</span>
+          <h3>${focusSub ? `Full-Focus ${sub.name}` : `Wiederholen & Üben (${sub.shortName})`}</h3>
+          <p><strong>Fokus heute:</strong> ${reviewInfo.hint}. Der reguläre Lernstoff ist abgeschlossen – ideal für Übungsaufgaben, Code-Drill, Altklausuren und gezieltes Nachschärfen.</p>
+        `;
+      } else {
+        box.innerHTML = `
+          <h3>Freier Puffer-Tag</h3>
+          <p>An diesem Tag sind aktuell keine neuen Einheiten geplant. Nutze ihn als Puffer, zur Wiederholung oder zum Nachholen.</p>
+        `;
+      }
       els.drawerBody.appendChild(box);
       return;
     }
 
-    // Render each unit card
+    // Render each unit card (no dropdown — drag directly in calendar!)
     units.forEach((unit) => {
       const card = document.createElement("article");
       card.className = "unit-card";
       if (unit.isRescheduled && !unit.isCompleted) card.classList.add("is-rescheduled");
       if (unit.isCompleted) card.classList.add("is-done");
-
-      const eligibleForMove = ALL_PLAN_DATES.filter((d) => isDateEligibleForSubject(d, unit.subject, blockedSet));
-      const moveOptionsHTML = eligibleForMove
-        .map((d) => {
-          const selected = d === unit.currentDate ? "selected" : "";
-          const suffix = d === unit.originalDate ? " (Ursprungstag)" : "";
-          return `<option value="${d}" ${selected}>${formatCompactDE(d)}${suffix}</option>`;
-        })
-        .join("");
 
       card.innerHTML = `
         <div class="unit-card-header">
@@ -1305,12 +1585,7 @@
         ${
           !unit.isCompleted
             ? `<div class="unit-card-footer">
-                <label class="move-control">
-                  <span>Tag ändern:</span>
-                  <select class="move-select" data-move-unit="${unit.id}" aria-label="Tag für ${unit.code} ändern">
-                    ${moveOptionsHTML}
-                  </select>
-                </label>
+                <span class="drawer-drag-hint">Zum Verschieben direkt im Kalender mit der Maus ziehen</span>
                 ${
                   unit.manualDate
                     ? `<button type="button" class="btn-link-subtle" data-reset-unit="${unit.id}">Auf Ursprungstag (${formatShortDE(unit.originalDate)})</button>`
@@ -1325,13 +1600,6 @@
       checkbox.addEventListener("change", () => {
         toggleCompleteUnit(unit.id, unit.currentDate);
       });
-
-      const moveSelect = card.querySelector("[data-move-unit]");
-      if (moveSelect) {
-        moveSelect.addEventListener("change", (e) => {
-          moveUnitManually(unit.id, e.target.value);
-        });
-      }
 
       const resetUnitBtn = card.querySelector("[data-reset-unit]");
       if (resetUnitBtn) {
@@ -1358,16 +1626,39 @@
   }
 
   /* ========================================================================
-     Master Render & Event Listeners
+     Master Render & View Switcher
      ======================================================================== */
+  function setActiveView(viewName) {
+    activeView = viewName === "checklist" ? "checklist" : "calendar";
+    const isCal = activeView === "calendar";
+
+    els.viewTabs.forEach((tab) => {
+      const active = tab.dataset.view === activeView;
+      tab.classList.toggle("is-active", active);
+      tab.setAttribute("aria-selected", active ? "true" : "false");
+    });
+
+    els.calendarToolbar.classList.toggle("is-hidden", !isCal);
+    els.calendarContainer.classList.toggle("is-hidden", !isCal);
+    els.checklistContainer.classList.toggle("is-hidden", isCal);
+  }
+
   function renderAll() {
     const schedule = computeSchedule(state);
     renderHeaderAndCountdowns(schedule);
     renderCalendar(schedule);
+    renderChecklist(schedule);
     if (selectedDateISO) {
       renderDrawer(schedule);
     }
   }
+
+  // View Switcher (Kalender | Themen-Übersicht)
+  els.viewTabs.forEach((tab) => {
+    tab.addEventListener("click", () => {
+      setActiveView(tab.dataset.view);
+    });
+  });
 
   // Filter pills
   els.filterPills.forEach((btn) => {
@@ -1377,11 +1668,16 @@
     });
   });
 
-  // Clicking countdown card toggles subject filter
+  // Clicking countdown card toggles subject filter (and switches to calendar if in checklist)
   els.countdownCards.forEach((card) => {
     const handler = () => {
       const sub = card.dataset.subjectCard;
-      activeFilter = activeFilter === sub ? "all" : sub;
+      if (activeView === "checklist") {
+        setActiveView("calendar");
+        activeFilter = sub;
+      } else {
+        activeFilter = activeFilter === sub ? "all" : sub;
+      }
       renderAll();
     };
     card.addEventListener("click", handler);

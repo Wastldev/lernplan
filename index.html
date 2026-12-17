@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Lernplan · Prüfungsphase WiSe 26/27</title>
+  <title>Lernplan 1. Semester</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
@@ -18,10 +18,14 @@
           <span class="brand-dot" aria-hidden="true"></span>
           <span class="brand-kicker">Prüfungs-Lernplan · WiSe 26/27</span>
         </div>
-        <h1 class="app-title">Dein Fokus-Plan</h1>
+        <h1 class="app-title">Lernplan 1. Semester</h1>
         <p class="header-subtitle" id="todaySubtitle">Donnerstag, 17. Dezember 2026 · Tag 1</p>
       </div>
       <div class="header-actions">
+        <div class="view-switcher" role="tablist" aria-label="Ansicht wechseln">
+          <button type="button" class="view-tab is-active" data-view="calendar" role="tab" aria-selected="true">Kalender</button>
+          <button type="button" class="view-tab" data-view="checklist" role="tab" aria-selected="false">Themen-Übersicht</button>
+        </div>
         <div class="overall-pill" id="overallProgressPill" title="Gesamtfortschritt aller 32 Lerneinheiten">
           <span class="overall-pill-label">Gesamt</span>
           <strong id="overallProgressText">0 / 32</strong>
@@ -90,8 +94,8 @@
       </article>
     </section>
 
-    <!-- Filter & Legend Bar -->
-    <section class="toolbar" aria-label="Filter und Legende">
+    <!-- Filter & Legend Bar (Calendar View) -->
+    <section class="toolbar" id="calendarToolbar" aria-label="Filter und Legende">
       <div class="filter-pills" role="tablist" aria-label="Fachfilter">
         <button type="button" class="filter-pill is-active" data-filter="all">Alle</button>
         <button type="button" class="filter-pill pill-mg1" data-filter="mg1">Mathematik</button>
@@ -102,7 +106,7 @@
         </button>
       </div>
       <div class="legend" aria-label="Legende">
-        <span class="legend-item"><i class="legend-swatch swatch-focus"></i> Full-Focus</span>
+        <span class="legend-item"><i class="legend-swatch swatch-focus"></i> Wiederholen &amp; Focus</span>
         <span class="legend-item"><i class="legend-swatch swatch-rescheduled"></i> Nachholen</span>
         <span class="legend-item"><i class="legend-swatch swatch-blocked"></i> Gesperrt</span>
         <span class="legend-item"><i class="legend-swatch swatch-exam"></i> Prüfung</span>
@@ -113,6 +117,11 @@
     <main class="calendar-container" id="calendarContainer" aria-label="Lernplan-Kalender">
       <!-- Rendered dynamically by app.js -->
     </main>
+
+    <!-- Checklist / Themen-Übersicht View -->
+    <section class="checklist-container is-hidden" id="checklistContainer" aria-label="Themen-Übersicht">
+      <!-- Rendered dynamically by app.js -->
+    </section>
 
     <!-- Footer -->
     <footer class="app-footer">
