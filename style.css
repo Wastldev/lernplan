@@ -1459,12 +1459,41 @@ body.is-dragging {
 }
 
 /* ==========================================================================
-   Themen-Übersicht (Script Checklist View)
+   Difficulty Badges (Machbar / Mittel / Schwer) — Checklist & Drawer Only
+   ========================================================================== */
+.diff-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  font-size: 0.69rem;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  line-height: 1.35;
+}
+
+.diff-easy {
+  background: #E3F5EB;
+  color: #2B6E4E;
+}
+
+.diff-medium {
+  background: #FFF3D6;
+  color: #8A5A00;
+}
+
+.diff-hard {
+  background: #FCE2E2;
+  color: #9E2A2B;
+}
+
+/* ==========================================================================
+   Themen-Übersicht (Compact Script Checklist View)
    ========================================================================== */
 .checklist-container {
   display: flex;
   flex-direction: column;
-  gap: 28px;
+  gap: 16px;
   animation: fadeSlideIn 0.28s var(--ease);
 }
 
@@ -1479,59 +1508,123 @@ body.is-dragging {
   }
 }
 
+.checklist-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.diff-filter-pills {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.diff-filter-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 6px 12px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 0.78rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.18s var(--ease);
+}
+
+.diff-filter-pill:hover {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.diff-filter-pill.is-active {
+  background: var(--text-primary);
+  border-color: var(--text-primary);
+  color: #FFFFFF;
+}
+
+.diff-filter-pill.df-easy.is-active {
+  background: #E3F5EB;
+  border-color: #B4DFC8;
+  color: #2B6E4E;
+}
+
+.diff-filter-pill.df-medium.is-active {
+  background: #FFF3D6;
+  border-color: #E8C97E;
+  color: #8A5A00;
+}
+
+.diff-filter-pill.df-hard.is-active {
+  background: #FCE2E2;
+  border-color: #EAB4B4;
+  color: #9E2A2B;
+}
+
+.diff-filter-count {
+  font-size: 0.7rem;
+  opacity: 0.8;
+}
+
 .checklist-section {
   background: var(--surface);
   border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: 22px 24px 24px;
+  border-radius: var(--radius-md);
+  padding: 14px 16px 16px;
   box-shadow: var(--shadow-card);
 }
 
-.checklist-section.sec-mg1 { border-top: 4px solid var(--mg1-accent); }
-.checklist-section.sec-gp1 { border-top: 4px solid var(--gp1-accent); }
-.checklist-section.sec-inf1 { border-top: 4px solid var(--inf1-accent); }
+.checklist-section.sec-mg1 { border-top: 3px solid var(--mg1-accent); }
+.checklist-section.sec-gp1 { border-top: 3px solid var(--gp1-accent); }
+.checklist-section.sec-inf1 { border-top: 3px solid var(--inf1-accent); }
 
 .checklist-section-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 18px;
+  gap: 10px;
+  margin-bottom: 11px;
   flex-wrap: wrap;
 }
 
 .checklist-section-title-group {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 
 .checklist-section-title {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: 0.98rem;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
 
 .checklist-section-progress {
-  font-size: 0.82rem;
+  font-size: 0.76rem;
   font-weight: 600;
   color: var(--text-secondary);
 }
 
 .checklist-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
 }
 
 .checklist-card {
   background: var(--bg);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: 15px 16px;
-  transition: all 0.22s var(--ease);
+  border-radius: 12px;
+  padding: 10px 12px;
+  transition: all 0.2s var(--ease);
 }
 
 .checklist-card:hover {
@@ -1542,22 +1635,69 @@ body.is-dragging {
 .checklist-card.is-rescheduled {
   background: var(--resched-bg);
   border-color: var(--resched-border);
-  border-left: 4px solid var(--resched-border);
+  border-left: 3px solid var(--resched-border);
 }
 
 .checklist-card.is-done {
   background: var(--done-bg);
   border-color: var(--border);
-  opacity: 0.78;
+  opacity: 0.76;
+}
+
+.checklist-card .unit-card-header {
+  gap: 9px;
+}
+
+.checklist-card .unit-checkbox {
+  width: 18px;
+  height: 18px;
+  border-radius: 5px;
+  margin-top: 2px;
+}
+
+.checklist-card .unit-checkbox:checked::after {
+  left: 5px;
+  top: 1px;
+  width: 5px;
+  height: 9px;
+  border-width: 0 2px 2px 0;
+}
+
+.checklist-card .unit-card-badges {
+  gap: 4px;
+  margin-bottom: 4px;
+}
+
+.checklist-card .subject-badge {
+  padding: 2px 7px;
+  font-size: 0.69rem;
+}
+
+.checklist-card .resched-badge {
+  padding: 2px 7px;
+  font-size: 0.67rem;
+}
+
+.checklist-card .unit-card-title {
+  font-size: 0.84rem;
+  line-height: 1.3;
+}
+
+.checklist-card .unit-details-list {
+  margin: 5px 0 0;
+  padding-left: 15px;
+  font-size: 0.75rem;
+  line-height: 1.38;
+  gap: 2px;
 }
 
 .checklist-date-pill {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 3px 9px;
+  gap: 3px;
+  padding: 2px 7px;
   border-radius: var(--radius-pill);
-  font-size: 0.72rem;
+  font-size: 0.68rem;
   font-weight: 600;
   background: var(--surface);
   border: 1px solid var(--border);
@@ -1574,12 +1714,14 @@ body.is-dragging {
 /* ==========================================================================
    Responsive
    ========================================================================== */
+@media (max-width: 1080px) {
+  .checklist-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 980px) {
   .countdown-grid {
-    grid-template-columns: 1fr;
-  }
-
-  .checklist-grid {
     grid-template-columns: 1fr;
   }
 
@@ -1593,6 +1735,12 @@ body.is-dragging {
 
   .day-tile.is-out-of-range {
     display: none;
+  }
+}
+
+@media (max-width: 680px) {
+  .checklist-grid {
+    grid-template-columns: 1fr;
   }
 }
 

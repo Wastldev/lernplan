@@ -85,6 +85,51 @@
     "2027-01-27": { subject: "inf1", hint: "Letzter Durchgang & Endcheck" },
   };
 
+  /* Difficulty Ranking (Machbar / Mittel / Schwer) — shown in Checklist & Day Drawer only */
+  const DIFFICULTY_META = {
+    easy: { label: "Machbar", className: "diff-easy" },
+    medium: { label: "Mittel", className: "diff-medium" },
+    hard: { label: "Schwer", className: "diff-hard" },
+  };
+
+  const UNIT_DIFFICULTY = {
+    // MG1
+    "mg1-1": "easy",
+    "mg1-2": "easy",
+    "mg1-3": "medium",
+    "mg1-4": "easy",
+    "mg1-5": "easy",
+    "mg1-6": "medium",
+    "mg1-7": "medium",
+    "mg1-8": "easy",
+    "mg1-9": "easy",
+    "mg1-10": "hard",
+    "mg1-11": "medium",
+    "mg1-12": "medium",
+    "mg1-13": "hard",
+    "mg1-14": "hard",
+    // GP1
+    "gp1-1": "easy",
+    "gp1-2": "easy",
+    "gp1-3": "medium",
+    "gp1-4": "medium",
+    "gp1-5": "medium",
+    "gp1-6": "hard",
+    "gp1-7": "hard",
+    "gp1-8": "medium",
+    // INF1
+    "inf1-1": "easy",
+    "inf1-2": "easy",
+    "inf1-3": "easy",
+    "inf1-4": "medium",
+    "inf1-5": "medium",
+    "inf1-6": "medium",
+    "inf1-7": "hard",
+    "inf1-8": "hard",
+    "inf1-9": "medium",
+    "inf1-10": "hard",
+  };
+
   /* All 32 Study Units — strictly chronological per subject */
   const UNITS_CATALOG = [
     // --- Mathematik / MG1 (14) ---
@@ -776,6 +821,7 @@
         const isRescheduled = currentDate !== originalDate;
         const entry = {
           ...unit,
+          difficulty: UNIT_DIFFICULTY[unit.id] || "medium",
           originalDate,
           manualDate,
           currentDate,
@@ -811,6 +857,7 @@
   let state = loadState();
   let activeView = "calendar"; // "calendar" | "checklist"
   let activeFilter = "all";
+  let activeDifficultyFilter = "all"; // "all" | "easy" | "medium" | "hard"
   let selectedDateISO = null;
   let recentlyDroppedUnitId = null;
   let suppressNextTileClick = false;
@@ -1361,18 +1408,64 @@
     document.addEventListener("pointercancel", onPointerUp);
   }
 
+  function renderDifficultyBadge(diffKey) {
+    const meta = DIFFICULTY_META[diffKey] || DIFFICULTY_META.medium;
+    return `<span class="diff-badge ${meta.className}">${meta.label}</span>`;
+  }
+
   /* ========================================================================
-     Render: Themen-Übersicht (Script Checklist View)
+     Render: Themen-Übersicht (Compact Script Checklist View)
      ======================================================================== */
   function renderChecklist(schedule) {
     els.checklistContainer.innerHTML = "";
 
+    // Compact difficulty filter bar at top of Themen-Übersicht
+    const counts = {
+      all: schedule.scheduledUnits.length,
+      easy: schedule.scheduledUnits.filter((u) => u.difficulty === "easy").length,
+      medium: schedule.scheduledUnits.filter((u) => u.difficulty === "medium").length,
+      hard: schedule.scheduledUnits.filter((u) => u.difficulty === "hard").length,
+    };
+
+    const toolbar = document.createElement("div");
+    toolbar.className = "checklist-toolbar";
+    toolbar.innerHTML = `
+      <div class="diff-filter-pills" role="tablist" aria-label="Nach Schwierigkeit filtern">
+        <button type="button" class="diff-filter-pill ${activeDifficultyFilter === "all" ? "is-active" : ""}" data-diff-filter="all">
+          Alle <span class="diff-filter-count">${counts.all}</span>
+        </button>
+        <button type="button" class="diff-filter-pill df-easy ${activeDifficultyFilter === "easy" ? "is-active" : ""}" data-diff-filter="easy">
+          Machbar <span class="diff-filter-count">${counts.easy}</span>
+        </button>
+        <button type="button" class="diff-filter-pill df-medium ${activeDifficultyFilter === "medium" ? "is-active" : ""}" data-diff-filter="medium">
+          Mittel <span class="diff-filter-count">${counts.medium}</span>
+        </button>
+        <button type="button" class="diff-filter-pill df-hard ${activeDifficultyFilter === "hard" ? "is-active" : ""}" data-diff-filter="hard">
+          Schwer <span class="diff-filter-count">${counts.hard}</span>
+        </button>
+      </div>
+    `;
+    toolbar.querySelectorAll("[data-diff-filter]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeDifficultyFilter = btn.dataset.diffFilter;
+        renderChecklist(computeSchedule(state));
+      });
+    });
+    els.checklistContainer.appendChild(toolbar);
+
     Object.keys(SUBJECTS).forEach((subId) => {
       const sub = SUBJECTS[subId];
-      const subUnits = schedule.scheduledUnits
+      const allSubUnits = schedule.scheduledUnits
         .filter((u) => u.subject === subId)
         .sort((a, b) => a.order - b.order);
-      const doneCount = subUnits.filter((u) => u.isCompleted).length;
+      const visibleUnits =
+        activeDifficultyFilter === "all"
+          ? allSubUnits
+          : allSubUnits.filter((u) => u.difficulty === activeDifficultyFilter);
+
+      if (visibleUnits.length === 0) return;
+
+      const doneCount = allSubUnits.filter((u) => u.isCompleted).length;
 
       const section = document.createElement("section");
       section.className = `checklist-section sec-${subId}`;
@@ -1384,14 +1477,14 @@
             <h2 class="checklist-section-title">${sub.fullName}</h2>
             <span class="exam-date-label">Prüfung: ${formatShortDE(sub.examDate)}2027</span>
           </div>
-          <span class="checklist-section-progress">${doneCount} / ${subUnits.length} erledigt</span>
+          <span class="checklist-section-progress">${doneCount} / ${allSubUnits.length} erledigt</span>
         </div>
         <div class="checklist-grid"></div>
       `;
 
       const grid = section.querySelector(".checklist-grid");
 
-      subUnits.forEach((unit) => {
+      visibleUnits.forEach((unit) => {
         const card = document.createElement("article");
         card.className = "checklist-card";
         if (unit.isRescheduled && !unit.isCompleted) card.classList.add("is-rescheduled");
@@ -1409,6 +1502,7 @@
             <div class="unit-card-main">
               <div class="unit-card-badges">
                 <span class="subject-badge badge-${unit.subject}">${unit.code}</span>
+                ${renderDifficultyBadge(unit.difficulty)}
                 <button type="button" class="checklist-date-pill" data-open-date="${unit.currentDate}" title="Tag im Detail öffnen">
                   Geplant: ${formatShortDE(unit.currentDate)}
                 </button>
@@ -1570,6 +1664,7 @@
           <div class="unit-card-main">
             <div class="unit-card-badges">
               <span class="subject-badge badge-${unit.subject}">${unit.code} · ${SUBJECTS[unit.subject].name}</span>
+              ${renderDifficultyBadge(unit.difficulty)}
               ${
                 unit.isRescheduled
                   ? `<span class="resched-badge">Nachholen (vom ${formatShortDE(unit.rescheduledFrom)})</span>`
