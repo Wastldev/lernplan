@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Lernplan · Prüfungsphase WiSe 26/27</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div class="header-left">
+        <div class="brand-row">
+          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-kicker">Prüfungs-Lernplan · WiSe 26/27</span>
+        </div>
+        <h1 class="app-title">Dein Fokus-Plan</h1>
+        <p class="header-subtitle" id="todaySubtitle">Donnerstag, 17. Dezember 2026 · Tag 1</p>
+      </div>
+      <div class="header-actions">
+        <div class="overall-pill" id="overallProgressPill" title="Gesamtfortschritt aller 32 Lerneinheiten">
+          <span class="overall-pill-label">Gesamt</span>
+          <strong id="overallProgressText">0 / 32</strong>
+        </div>
+        <button type="button" class="btn-primary-soft" id="openTodayBtn">
+          <span class="btn-dot"></span>
+          Heute öffnen
+        </button>
+      </div>
+    </header>
+
+    <!-- Countdown Cards -->
+    <section class="countdown-grid" aria-label="Prüfungs-Countdowns">
+      <article class="countdown-card subject-mg1" data-subject-card="mg1" tabindex="0" role="button" aria-label="Mathematik MG1 filtern">
+        <div class="countdown-top">
+          <span class="subject-badge badge-mg1">Mathematik · MG1</span>
+          <span class="exam-date-label">16.01.2027</span>
+        </div>
+        <div class="countdown-value-row">
+          <span class="countdown-number" id="cd-mg1-days">–</span>
+          <span class="countdown-unit" id="cd-mg1-unit">Tage</span>
+        </div>
+        <div class="progress-meta">
+          <span id="prog-mg1-count">0 / 14 Einheiten erledigt</span>
+          <span id="prog-mg1-pct">0 %</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill fill-mg1" id="prog-mg1-bar" style="width: 0%"></div>
+        </div>
+      </article>
+
+      <article class="countdown-card subject-gp1" data-subject-card="gp1" tabindex="0" role="button" aria-label="Programmieren GP1 filtern">
+        <div class="countdown-top">
+          <span class="subject-badge badge-gp1">Programmieren · GP1</span>
+          <span class="exam-date-label">18.01.2027</span>
+        </div>
+        <div class="countdown-value-row">
+          <span class="countdown-number" id="cd-gp1-days">–</span>
+          <span class="countdown-unit" id="cd-gp1-unit">Tage</span>
+        </div>
+        <div class="progress-meta">
+          <span id="prog-gp1-count">0 / 8 Einheiten erledigt</span>
+          <span id="prog-gp1-pct">0 %</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill fill-gp1" id="prog-gp1-bar" style="width: 0%"></div>
+        </div>
+      </article>
+
+      <article class="countdown-card subject-inf1" data-subject-card="inf1" tabindex="0" role="button" aria-label="Informatik INF1 filtern">
+        <div class="countdown-top">
+          <span class="subject-badge badge-inf1">Informatik · INF1</span>
+          <span class="exam-date-label">28.01.2027</span>
+        </div>
+        <div class="countdown-value-row">
+          <span class="countdown-number" id="cd-inf1-days">–</span>
+          <span class="countdown-unit" id="cd-inf1-unit">Tage</span>
+        </div>
+        <div class="progress-meta">
+          <span id="prog-inf1-count">0 / 10 Einheiten erledigt</span>
+          <span id="prog-inf1-pct">0 %</span>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill fill-inf1" id="prog-inf1-bar" style="width: 0%"></div>
+        </div>
+      </article>
+    </section>
+
+    <!-- Filter & Legend Bar -->
+    <section class="toolbar" aria-label="Filter und Legende">
+      <div class="filter-pills" role="tablist" aria-label="Fachfilter">
+        <button type="button" class="filter-pill is-active" data-filter="all">Alle</button>
+        <button type="button" class="filter-pill pill-mg1" data-filter="mg1">Mathematik</button>
+        <button type="button" class="filter-pill pill-gp1" data-filter="gp1">Programmieren</button>
+        <button type="button" class="filter-pill pill-inf1" data-filter="inf1">Informatik</button>
+        <button type="button" class="filter-pill pill-rescheduled" data-filter="rescheduled">
+          Nachholen <span class="pill-counter" id="rescheduledCountBadge">0</span>
+        </button>
+      </div>
+      <div class="legend" aria-label="Legende">
+        <span class="legend-item"><i class="legend-swatch swatch-focus"></i> Full-Focus</span>
+        <span class="legend-item"><i class="legend-swatch swatch-rescheduled"></i> Nachholen</span>
+        <span class="legend-item"><i class="legend-swatch swatch-blocked"></i> Gesperrt</span>
+        <span class="legend-item"><i class="legend-swatch swatch-exam"></i> Prüfung</span>
+      </div>
+    </section>
+
+    <!-- Calendar Sections (Dezember 2026 & Januar 2027) -->
+    <main class="calendar-container" id="calendarContainer" aria-label="Lernplan-Kalender">
+      <!-- Rendered dynamically by app.js -->
+    </main>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <p class="footer-note">
+        Alle Änderungen werden automatisch lokal im Browser gespeichert · Start: 17.12.2026 · Letzte Prüfung: 28.01.2027
+      </p>
+      <button type="button" class="btn-reset" id="resetPlanBtn">Plan zurücksetzen</button>
+    </footer>
+  </div>
+
+  <!-- Day Detail Side-Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop" aria-hidden="true"></div>
+  <aside class="day-drawer" id="dayDrawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" aria-hidden="true">
+    <div class="drawer-header">
+      <div class="drawer-header-meta">
+        <div class="drawer-badges" id="drawerBadges"></div>
+        <h2 class="drawer-title" id="drawerTitle">Tag</h2>
+        <p class="drawer-subtitle" id="drawerSubtitle"></p>
+      </div>
+      <button type="button" class="icon-close-btn" id="closeDrawerBtn" aria-label="Tagesansicht schließen">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M18 6L6 18M6 6l12 12" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="drawer-actions-bar" id="drawerActionsBar">
+      <button type="button" class="btn-lock-toggle" id="drawerLockBtn">
+        <span class="lock-icon" id="drawerLockIcon" aria-hidden="true"></span>
+        <span id="drawerLockLabel">Tag sperren</span>
+      </button>
+      <span class="drawer-day-summary" id="drawerDaySummary"></span>
+    </div>
+
+    <div class="drawer-body" id="drawerBody">
+      <!-- Units rendered dynamically -->
+    </div>
+  </aside>
+
+  <!-- Reset Confirmation Modal -->
+  <div class="modal-backdrop" id="resetModalBackdrop" aria-hidden="true">
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="resetModalTitle">
+      <h3 id="resetModalTitle">Plan wirklich zurücksetzen?</h3>
+      <p>
+        Alle abgehakten Lerneinheiten, manuelle Verschiebungen und deine gesperrten Tage werden auf den ursprünglichen Startzustand zurückgesetzt.
+      </p>
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary-soft" id="cancelResetBtn">Abbrechen</button>
+        <button type="button" class="btn-danger-soft" id="confirmResetBtn">Zurücksetzen</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
